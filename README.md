@@ -99,6 +99,10 @@ terraform/        Azure infrastructure
 scripts/demo.sh   End-to-end demo
 ```
 
+## Credits
+
+Based on original work by Meysam Hadeli, used under the MIT License.
+
 ## License
 
 [MIT](LICENSE)
