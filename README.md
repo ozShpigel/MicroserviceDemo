@@ -1,7 +1,7 @@
-# MicroserviceDemo
+# Event-Driven Microservices
 
-[![ci](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/ci.yaml/badge.svg)](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/ci.yaml)
-[![codeql](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/codeql.yaml/badge.svg)](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/codeql.yaml)
+[![ci](https://github.com/ozShpigel/event-driven-microservices/actions/workflows/ci.yaml/badge.svg)](https://github.com/ozShpigel/event-driven-microservices/actions/workflows/ci.yaml)
+[![codeql](https://github.com/ozShpigel/event-driven-microservices/actions/workflows/codeql.yaml/badge.svg)](https://github.com/ozShpigel/event-driven-microservices/actions/workflows/codeql.yaml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
