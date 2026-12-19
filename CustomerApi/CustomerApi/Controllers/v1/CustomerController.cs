@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using CustomerApi.Infrastructure.Mapping;
 using CustomerApi.Domain.Entities;
 using CustomerApi.Models.v1;
 using CustomerApi.Service.v1.Command;
@@ -13,13 +13,11 @@ namespace CustomerApi.Controllers.v1
     [ApiController]
     public class CustomerController : ControllerBase
     {
-        private readonly IMapper _mapper;
         private readonly IMediator _mediator;
         private readonly ILogger<CustomerController> _logger;
 
-        public CustomerController(IMapper mapper, IMediator mediator, ILogger<CustomerController> logger)
+        public CustomerController(IMediator mediator, ILogger<CustomerController> logger)
         {
-            _mapper = mapper;
             _mediator = mediator;
             _logger = logger;
         }
@@ -64,7 +62,7 @@ namespace CustomerApi.Controllers.v1
             {
                 return await _mediator.Send(new CreateCustomerCommand
                 {
-                    Customer = _mapper.Map<Customer>(createCustomerModel)
+                    Customer = createCustomerModel.ToCustomer()
                 });
             }
             catch (Exception ex)
@@ -101,7 +99,7 @@ namespace CustomerApi.Controllers.v1
 
                 return await _mediator.Send(new UpdateCustomerCommand
                 {
-                    Customer = _mapper.Map(updateCustomerModel, customer)
+                    Customer = updateCustomerModel.ApplyTo(customer)
                 });
             }
             catch (Exception ex)

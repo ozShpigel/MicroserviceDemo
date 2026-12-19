@@ -1,4 +1,4 @@
-﻿using CustomerApi.Data.Database;
+using CustomerApi.Data.Database;
 using CustomerApi.Data.Repository.v1;
 using CustomerApi.Domain.Entities;
 using CustomerApi.Messaging.Send.Options.v1;
@@ -12,7 +12,6 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi.Models;
 using System.Reflection;
 
 namespace CustomerApi
@@ -55,8 +54,6 @@ namespace CustomerApi
                 services.AddDbContext<CustomerContext>(options => options.UseInMemoryDatabase("data-in-memory"));
             }
 
-            services.AddAutoMapper(typeof(Startup));
-
             services.AddMvc();//.AddFluentValidation();
 
             services.AddEndpointsApiExplorer();
@@ -79,7 +76,7 @@ namespace CustomerApi
                 };
             });
             
-            services.AddMediatR(Assembly.GetExecutingAssembly());
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
 
             services.AddTransient(typeof(IRepository<>), typeof(Repository<>));
             services.AddTransient<ICustomerRepository, CustomerRepository>();

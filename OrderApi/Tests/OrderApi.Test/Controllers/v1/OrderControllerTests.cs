@@ -1,4 +1,3 @@
-﻿using AutoMapper;
 using FakeItEasy;
 using FluentAssertions;
 using MediatR;
@@ -28,7 +27,7 @@ namespace OrderApi.Test.Controllers.v1
         public OrderControllerTests()
         {
             _mediator = A.Fake<IMediator>();
-            _testee = new OrderController(A.Fake<IMapper>(), _mediator);
+            _testee = new OrderController(_mediator);
 
             _orderModel = new OrderModel
             {

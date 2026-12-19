@@ -1,4 +1,4 @@
-﻿using Azure.Identity;
+using Azure.Identity;
 using Azure.Messaging.ServiceBus;
 using Azure.Security.KeyVault.Secrets;
 using CustomerApi.Domain.Entities;
@@ -13,22 +13,25 @@ namespace CustomerApi.Messaging.Send.Sender.v1
     {
         private readonly string _connectionString;
         private readonly string _queueName;
+        private readonly string _keyVaultUri;
         private readonly ILogger<CustomerUpdateSenderServiceBus> _logger;
 
         public CustomerUpdateSenderServiceBus(IOptions<AzureServiceBusConfiguration> serviceBusOptions, ILogger<CustomerUpdateSenderServiceBus> logger)
         {
             _connectionString = serviceBusOptions.Value.ConnectionString;
             _queueName = serviceBusOptions.Value.QueueName;
+            _keyVaultUri = serviceBusOptions.Value.KeyVaultUri;
             _logger = logger;
         }
 
         public async void SendCustomer(Customer customer)
         {
-            var secret = new SecretClient(new Uri("https://ozzkeyvault.vault.azure.net/"), new DefaultAzureCredential());
-            var connectionString = secret.GetSecret("AzBusSecret").Value;
+            // Prefer an explicit connection string; otherwise read it from Azure Key Vault.
+            var connectionString = !string.IsNullOrEmpty(_connectionString)
+                ? _connectionString
+                : new SecretClient(new Uri(_keyVaultUri), new DefaultAzureCredential()).GetSecret("AzBusSecret").Value.Value;
 
-            // todo add exception handling when queue is not accessible
-            await using (var client = new ServiceBusClient(connectionString.Value))
+            await using (var client = new ServiceBusClient(connectionString))
             {
                 var sender = client.CreateSender(_queueName);
 

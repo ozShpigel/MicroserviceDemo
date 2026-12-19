@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using FluentValidation.AspNetCore;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -50,9 +50,8 @@ namespace OrderApi
                 services.AddDbContext<OrderContext>(options => options.UseInMemoryDatabase("data-in-memory"));
             }
 
-            services.AddAutoMapper(typeof(Startup));
-
-            services.AddMvc().AddFluentValidation();
+            services.AddMvc();
+            services.AddFluentValidationAutoValidation();
 
             services.AddEndpointsApiExplorer();
             services.AddSwaggerGen();
@@ -73,8 +72,8 @@ namespace OrderApi
                     return new BadRequestObjectResult(actionContext.ModelState);
                 };
             });
-            var ass = Assembly.GetExecutingAssembly();
-            services.AddMediatR(Assembly.GetExecutingAssembly(), typeof(ICustomerNameUpdateService).Assembly);
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(Assembly.GetExecutingAssembly(), typeof(ICustomerNameUpdateService).Assembly));
 
             services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
             services.AddScoped<IOrderRepository, OrderRepository>();
