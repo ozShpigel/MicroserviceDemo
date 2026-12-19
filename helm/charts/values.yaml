@@ -1,40 +1,25 @@
-customer:
-  replicaCount: 1
-  image:
-    repository: customer-app
-    tag: latest
-    pullPolicy: Never
-  service:
-    type: NodePort
+# Images are built and pushed by CI to GitHub Container Registry.
+# For a local Minikube build, use e.g. --set customerApi.image=customer-api:local --set imagePullPolicy=Never
+imagePullPolicy: IfNotPresent
 
-order:
-  replicaCount: 1
-  image:
-    repository: order-app
-    tag: latest
-    pullPolicy: Never
-  service:
-    type: NodePort
+customerApi:
+  image: ghcr.io/ozshpigel/customer-api:latest
+  replicas: 1
 
-customermssql:
-  image:
-    repository: mcr.microsoft.com/mssql/server
-    tag: 2019-latest
-    pullPolicy: Always
-  service:
-    type: LoadBalancer
+orderApi:
+  image: ghcr.io/ozshpigel/order-api:latest
+  replicas: 1
 
-ordermssql:
-  image:
-    repository: mcr.microsoft.com/mssql/server
-    tag: 2019-latest
-    pullPolicy: Always
-  service:
-    type: LoadBalancer
+sqlserver:
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  # Override at install time: --set sqlserver.password=...
+  password: Local_dev_Passw0rd
 
-rabbit:
-  image:
-    repository: rabbitmq:3-management
-    pullPolicy: Always
-  service:
-    type: LoadBalancer
+rabbitmq:
+  image: rabbitmq:4-management
+  user: user
+  password: password
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: 500m, memory: 512Mi }

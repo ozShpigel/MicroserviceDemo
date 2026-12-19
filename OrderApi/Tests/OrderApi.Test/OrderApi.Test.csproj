@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
 
     <IsPackable>false</IsPackable>
-	<CoverletOutput>..\..\..\CoverageResults\OrderApi.Test.coverage.xml</CoverletOutput>
+	
   </PropertyGroup>
 
   <ItemGroup>

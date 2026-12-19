@@ -1,0 +1,43 @@
+# Manual: create or destroy the whole Azure environment with Terraform.
+# Required secrets: AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+#                   TF_STATE_STORAGE_ACCOUNT, SQL_ADMIN_PASSWORD
+name: deploy-azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [apply, destroy]
+        default: apply
+      image_tag:
+        description: Image tag to deploy (short commit SHA or 'latest')
+        default: latest
+
+env:
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_prefix: ${{ vars.AZURE_PREFIX || 'demo' }}
+  TF_VAR_image_tag: ${{ inputs.image_tag }}
+  TF_VAR_sql_admin_password: ${{ secrets.SQL_ADMIN_PASSWORD }}
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: azure
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - name: Init (remote state)
+        run: >
+          terraform init
+          -backend-config="storage_account_name=${{ secrets.TF_STATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=tfstate"
+          -backend-config="key=microservice-demo.tfstate"
+      - name: Terraform ${{ inputs.action }}
+        run: terraform ${{ inputs.action }} -auto-approve -input=false
