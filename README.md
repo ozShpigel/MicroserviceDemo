@@ -1,135 +1,108 @@
-<div align="center">
+# MicroserviceDemo
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=ozzShpigel_MicroserviceDemo&metric=alert_status)](https://sonarcloud.io/dashboard?id=ozzShpigel_MicroserviceDemo)
-&nbsp;
-![.NET 6.0](https://img.shields.io/badge/Version-.NET%206.0-informational?style=flat&logo=dotnet)
-&nbsp;
-![Built With Docker](https://img.shields.io/badge/Built_With-Docker-informational?style=flat&logo=docker) 
-&nbsp;
-[![CI Build](https://github.com/ozzshpigel/MicroserviceDemo/actions/workflows/ci.yaml/badge.svg)](https://github.com/ozzshpigel/MicroserviceDemo/actions/workflows/ci.yml)
-&nbsp;
-[![FOSSA Status](https://app.fossa.com/api/projects/custom%2B37012%2Fgithub.com%2FozzShpigel%2FMicroserviceDemo.svg?type=shield)](https://app.fossa.com/projects/custom%2B37012%2Fgithub.com%2FozzShpigel%2FMicroserviceDemo?ref=badge_shield)
-&nbsp;
-[![codecov](https://codecov.io/github/ozzShpigel/MicroserviceDemo/branch/codecov/graph/badge.svg?token=X1J2W85RC1)](https://codecov.io/github/ozzShpigel/MicroserviceDemo)
+[![ci](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/ci.yaml/badge.svg)](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/ci.yaml)
+[![codeql](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/codeql.yaml/badge.svg)](https://github.com/ozShpigel/MicroserviceDemo/actions/workflows/codeql.yaml)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-</div>
+Two .NET microservices that talk through events, packaged with **Docker**, deployed with **Helm** to Kubernetes and with **Terraform** to Azure, automated end-to-end with **GitHub Actions**.
 
-> **The main idea of creating this project is implementing an infrastructure for up and running distributed system with the latest technology and architecture like CQRS, DDD, RabbitMq, and we will not deal mainly with business.** 🚀
+When a customer changes their name, the Customer service publishes an event. The Order service picks it up and updates that customer's orders. The services share no database and don't call each other directly.
 
-# Table of Contents
+![demo](docs/images/demo.gif)
 
-- [Table of Contents](#table-of-contents)
-  - [The Goals of This Project](#the-goals-of-this-project)
-  - [Plan](#plan)
-  - [:heart: Technologies - Libraries](#heart-technologies---libraries)
-  - [The Domain And Bounded Context - Service Boundary](#the-domain-and-bounded-context---service-boundary)
-  - [How to build development environment on minikube :](#how-to-build-development-environment-on-minikube-)
-- [Support](#support)
-  - [License](#license)
+## Architecture
 
-## The Goals of This Project
-
-- :sparkle: Using `Domain Driven Design (DDD)` to implement all business processes in microservices.
-- :sparkle: Using `Rabbitmq` for `Event Driven Architecture` between our microservices.
-- :sparkle: Using `CQRS` implementation with `MediatR` library.
-- :sparkle: Using `Fluent Validation` and a `Validation Pipeline Behaviour` on top of `MediatR`.
-- :sparkle: Using `Docker-Compose` for our deployment mechanism.
-- :sparkle: Using `GitHub Actions` for automation processes.
-- :sparkle: Using `Terraform` for buiding the environment.
-- :sparkle: Using `Minikube` for build development environment.
-- :sparkle: Using `Helm` for installing the environment.
-
-## Plan
-
-> 🌀This project is a work in progress, new features will be added over time.🌀
-
-I will try to register future goals and additions in the [Issues](https://github.com/ozzshpigel/MicroserviceDemo/issues) section of this repository.
-
-High-level plan is represented in the table
-
-| Feature         | Status      |
-| --------------- | ----------- |
-| Cusomer Service | Completed ✔️ |
-| Order Service   | Completed ✔️ |
-
-## :heart: Technologies - Libraries
-
-- ✔️ **[`.NET 6`](https://dotnet.microsoft.com/download)** - .NET Framework and .NET Core, including ASP.NET and ASP.NET Core
-with ASP.NET Web API, and ASP.NET Core
-- ✔️ **[`EF Core`](https://github.com/dotnet/efcore)** - Modern object-database mapper for .NET. It supports LINQ queries, change tracking, updates, and schema migrations
-- ✔️ **[`MediatR`](https://github.com/jbogard/MediatR)** - Simple, unambitious mediator implementation in .NET.
-- ✔️ **[`FluentValidation`](https://github.com/FluentValidation/FluentValidation)** - Popular .NET validation library for building strongly-typed validation rules
-- ✔️ **[`Swagger & Swagger UI`](https://github.com/domaindrivendev/Swashbuckle.AspNetCore)** - Swagger tools for documenting API's built on ASP.NET Core
-Net Core
-- ✔️ **[`xUnit.net`](https://github.com/xunit/xunit)** - A free, open source, community-focused unit testing tool for the .NET Framework.
-
-## The Domain And Bounded Context - Service Boundary
-
-- `Customer Service`: The Customer Service is a bounded context `CRUD` service to handle customer related operations.
-
-- `Order Service`: The Order Service is a bounded context `CRUD` service to handle order related operations.
-
-## How to build development environment on minikube :
-
-Start Minikube:
-
-```
-minikube start
+```mermaid
+flowchart LR
+    U([Client]) --> C[Customer API]
+    U --> O[Order API]
+    C --> CDB[(Customer DB)]
+    O --> ODB[(Order DB)]
+    C -- "CustomerUpdated event" --> Q{{Message queue}}
+    Q --> O
 ```
 
-Build the docker images:
+The same code runs in three environments:
 
-```
-docker build -f "./CustomerApi/CustomerApi/Dockerfile" --force-rm -t  customer-app:latest "./CustomerApi"
-docker build -f "./OrderApi/OrderApi/Dockerfile" --force-rm -t  order-app:latest "./OrderApi"
-```
+| | Local (Docker Compose) | Kubernetes (Helm) | Azure (Terraform) |
+|---|---|---|---|
+| APIs | containers | Deployments + probes | App Service (containers) |
+| Database | SQL Server container | SQL Server pod | Azure SQL |
+| Messaging | RabbitMQ | RabbitMQ | Service Bus + Azure Function |
 
-Load the local images into the minikube cluster:
+## Run locally
 
-```
-minikube image load customer-app:latest
-minikube image load order-app:latest
-```
+Requires Docker.
 
-Then enter to helm repository and install the charts:
-
-```
-helm install release .\charts\ -f .\charts\values.yaml
+```bash
+docker compose up --build -d
+./scripts/demo.sh            # runs the flow shown above (needs curl + jq)
 ```
 
-For applying access all the endpoints with urls :
+| | URL |
+|---|---|
+| Customer API | http://localhost:5001/swagger |
+| Order API | http://localhost:5002/swagger |
+| RabbitMQ UI | http://localhost:15672 (user / password) |
+
+<details>
+<summary>Screenshots</summary>
+
+![Swagger](docs/images/swagger-customer-api.png)
+![RabbitMQ](docs/images/rabbitmq-queues.png)
+
+</details>
+
+## CI/CD
+
+```mermaid
+flowchart LR
+    A[Push / PR] --> T[Unit tests + coverage]
+    A --> V[Terraform validate<br/>Helm lint + schema check]
+    T & V --> I[Build images<br/>Trivy scan]
+    T & V --> K[Deploy to Kubernetes kind<br/>health check]
+    I -- main only --> R[(GitHub Container Registry)]
+    R -. manual .-> Z[Terraform apply to Azure]
+```
+
+| Workflow | What it does |
+|---|---|
+| [`ci`](.github/workflows/ci.yaml) | Runs tests, validates the infrastructure code, builds and scans the images, smoke-tests the Helm chart on a real cluster, and pushes images on `main` |
+| [`codeql`](.github/workflows/codeql.yaml) | Static security analysis of the C# code |
+| [`deploy-azure`](.github/workflows/deploy-azure.yaml) | Manual `terraform apply` / `destroy` of the whole Azure environment |
+
+## Deploy
+
+**Kubernetes** (e.g. Minikube):
+
+```bash
+helm install demo helm/charts --set sqlserver.password='<strong-password>'
+```
+
+**Azure**: run the `deploy-azure` workflow. Terraform creates everything in one resource group (Azure SQL, Service Bus, App Service, Function App). The required secrets are listed at the top of [`deploy-azure.yaml`](.github/workflows/deploy-azure.yaml).
+
+## Tech stack
+
+- **Services:** .NET 10, ASP.NET Core, EF Core, CQRS (MediatR), FluentValidation, xUnit
+- **Messaging & data:** RabbitMQ, Azure Service Bus, Azure Functions, SQL Server / Azure SQL
+- **DevOps:** Docker, Kubernetes / Helm, Terraform, GitHub Actions, Trivy, CodeQL
+
+## Project structure
 
 ```
-kubectl port-forward svc/customer-api-service 3001:8080
-kubectl port-forward svc/order-api-service 3002:8080
-minikube tunnel
+CustomerApi/      Customer service (API, domain, data, messaging, tests)
+OrderApi/         Order service (API, domain, data, messaging, tests)
+AzureFunctions/   Service Bus listener that updates orders in Azure
+helm/             Kubernetes Helm chart
+terraform/        Azure infrastructure
+scripts/demo.sh   End-to-end demo
 ```
 
-Then access endpoints with urls :
+## Credits
 
-```
-# Browsing customer & order microservices
-http://localhost:3001/swagger/index.html
-http://localhost:3002/swagger/index.html
-
-# Browsing rabbitmq
-http://localhost:1433
-
-# Conncting customer & order databases from sql managment studio
-localhost,81
-localhost,82
-```
-
-# Support
-
-If you like my work, feel free to:
-
-- ⭐ this repository. And we will be happy together :)
-
-Thanks a bunch for supporting me!
+Based on original work by Meysam Hadeli, used under the MIT License.
 
 ## License
 
-The code in this project is released under the [MIT License](LICENSE).
-
-[![FOSSA Status](https://app.fossa.com/api/projects/custom%2B37012%2Fgithub.com%2FozzShpigel%2FMicroserviceDemo.svg?type=large)](https://app.fossa.com/projects/custom%2B37012%2Fgithub.com%2FozzShpigel%2FMicroserviceDemo?ref=badge_large)
+[MIT](LICENSE)

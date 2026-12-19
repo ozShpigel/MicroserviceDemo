@@ -349,3 +349,6 @@ healthchecksdb
 *.tfstate.*
 
 debug.sh
+# Test coverage output
+CoverageResults/
+coverage/

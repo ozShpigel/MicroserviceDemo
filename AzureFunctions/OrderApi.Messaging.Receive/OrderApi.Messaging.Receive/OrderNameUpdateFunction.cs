@@ -1,49 +1,34 @@
-using System;
-using System.Linq;
-using Microsoft.Azure.ServiceBus.Core;
-using Microsoft.Azure.WebJobs;
-using Newtonsoft.Json;
+using Microsoft.Azure.Functions.Worker;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace OrderApi.Messaging.Receive
 {
+    /// <summary>
+    /// Listens for customer updates on Azure Service Bus and keeps the customer name in orders in sync.
+    /// If processing throws, Service Bus retries the message and dead-letters it after the max delivery count.
+    /// </summary>
     public class OrderNameUpdateFunction
     {
         private readonly OrderContext _orderContext;
+        private readonly ILogger<OrderNameUpdateFunction> _logger;
 
-        public OrderNameUpdateFunction(OrderContext orderContext)
+        public OrderNameUpdateFunction(OrderContext orderContext, ILogger<OrderNameUpdateFunction> logger)
         {
             _orderContext = orderContext;
+            _logger = logger;
         }
 
-        [FunctionName("OrderNameUpdateFunction")]
-        public void Run([ServiceBusTrigger("CustomerQueue", Connection = "QueueConnectionString")] string queueItem, MessageReceiver messageReceiver, string locktoken)
+        [Function(nameof(OrderNameUpdateFunction))]
+        public async Task Run([ServiceBusTrigger("CustomerQueue", Connection = "QueueConnectionString")] UpdateCustomerFullNameModel customer)
         {
-            try
-            {
-                var updateCustomerFullNameModel = JsonConvert.DeserializeObject<UpdateCustomerFullNameModel>(queueItem);
+            var fullName = $"{customer.FirstName} {customer.LastName}";
 
-                var ordersToUpdate = _orderContext.Order.Where(x => x.CustomerGuid == updateCustomerFullNameModel.Id).ToList();
+            var orders = await _orderContext.Order.Where(x => x.CustomerGuid == customer.Id).ToListAsync();
+            orders.ForEach(order => order.CustomerFullName = fullName);
+            await _orderContext.SaveChangesAsync();
 
-                if (ordersToUpdate.Any())
-                {
-                    foreach (var order in ordersToUpdate)
-                    {
-                        order.CustomerFullName = $"{updateCustomerFullNameModel.FirstName} {updateCustomerFullNameModel.LastName}";
-                    }
-
-                    _orderContext.Order.UpdateRange(ordersToUpdate);
-                    _orderContext.SaveChanges();
-                }
-                else
-                {
-                    messageReceiver.DeadLetterAsync(locktoken);
-                }
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-                messageReceiver.DeadLetterAsync(locktoken);
-            }
+            _logger.LogInformation("Updated {Count} orders for customer {CustomerId}", orders.Count, customer.Id);
         }
     }
 }

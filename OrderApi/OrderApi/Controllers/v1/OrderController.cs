@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using OrderApi.Infrastructure.Mapping;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using OrderApi.Domain.Entities;
@@ -14,12 +14,10 @@ namespace OrderApi.Controllers.v1
     [ApiController]
     public class OrderController : ControllerBase
     {
-        private readonly IMapper _mapper;
         private readonly IMediator _mediator;
 
-        public OrderController(IMapper mapper, IMediator mediator)
+        public OrderController(IMediator mediator)
         {
-            _mapper = mapper;
             _mediator = mediator;
         }
 
@@ -41,7 +39,7 @@ namespace OrderApi.Controllers.v1
             {
                 return await _mediator.Send(new CreateOrderCommand
                 {
-                    Order = _mapper.Map<Order>(orderModel)
+                    Order = orderModel.ToOrder()
                 });
             }
             catch (Exception ex)
@@ -99,7 +97,7 @@ namespace OrderApi.Controllers.v1
 
                 return await _mediator.Send(new PayOrderCommand
                 {
-                    Order = _mapper.Map<Order>(order)
+                    Order = order
                 });
             }
             catch (Exception ex)

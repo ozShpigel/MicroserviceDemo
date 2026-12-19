@@ -1,4 +1,3 @@
-﻿using AutoMapper;
 using CustomerApi.Controllers.v1;
 using CustomerApi.Domain.Entities;
 using CustomerApi.Models.v1;
@@ -31,10 +30,9 @@ namespace CustomerApi.Test.Controllers.v1
 
         public CustomerControllerTests()
         {
-            var mapper = A.Fake<IMapper>();
             _mediator = A.Fake<IMediator>();
             _logger = A.Fake<ILogger<CustomerController>>();
-            _testee = new CustomerController(mapper, _mediator, _logger);
+            _testee = new CustomerController(_mediator, _logger);
 
             _createCustomerModel = new CreateCustomerModel
             {
@@ -71,7 +69,6 @@ namespace CustomerApi.Test.Controllers.v1
                 }
             };
 
-            A.CallTo(() => mapper.Map<Customer>(A<Customer>._)).Returns(customer.First());
             A.CallTo(() => _mediator.Send(A<CreateCustomerCommand>._, default)).Returns(customer.First());
             A.CallTo(() => _mediator.Send(A<UpdateCustomerCommand>._, default)).Returns(customer.First());
             A.CallTo(() => _mediator.Send(A<GetCustomersQuery>._, default)).Returns(customer);

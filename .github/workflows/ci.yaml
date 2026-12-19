@@ -1,48 +1,103 @@
+# CI: test -> validate infrastructure -> build & scan images -> deploy to Kubernetes (kind) -> push to GHCR (main only)
 name: ci
 
 on:
   push:
-    paths:
-      - ".github/workflows/ci.yaml"
-      - "CustomerApi/**"
-      - "OrderApi/**"
-      - "AzureFunctions/**"
-
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  customer-api:
+  test:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Setup .NET Core SDK 6.0.x
-        uses: actions/setup-dotnet@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "6.0.x"
-
-      - name: Docker Build
+          dotnet-version: 10.0.x
+      - name: Unit tests with coverage
         run: |
-          docker build -f "./CustomerApi/CustomerApi/Dockerfile" "./CustomerApi"
+          dotnet test CustomerApi/CustomerApi.sln --collect:"XPlat Code Coverage" --results-directory coverage
+          dotnet test OrderApi/OrderApi.sln --collect:"XPlat Code Coverage" --results-directory coverage
+      - name: Build Azure Function
+        run: dotnet build AzureFunctions/OrderApi.Messaging.Receive/OrderApi.Messaging.Receive.sln
+      - uses: codecov/codecov-action@v7
+        with:
+          directory: coverage
+          token: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Docker Images
-        run: docker images
-
-  order-api:
+  validate-infra:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Setup .NET Core SDK 6.0.x
-        uses: actions/setup-dotnet@v3
-        with:
-          dotnet-version: "6.0.x"
-
-      - name: Docker Build
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - name: Terraform fmt & validate
+        working-directory: terraform
         run: |
-          docker build -f "./OrderApi/OrderApi/Dockerfile" "./OrderApi"
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
+      - uses: azure/setup-helm@v5
+      - name: Helm lint & Kubernetes schema check
+        run: |
+          helm lint helm/charts
+          helm template demo helm/charts | docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary -
 
-      - name: Docker Images
-        run: docker images
+  images:
+    needs: [test, validate-infra]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: customer-api,   context: CustomerApi,                         file: CustomerApi/CustomerApi/Dockerfile }
+          - { name: order-api,      context: OrderApi,                            file: OrderApi/OrderApi/Dockerfile }
+          - { name: order-function, context: AzureFunctions/OrderApi.Messaging.Receive, file: AzureFunctions/OrderApi.Messaging.Receive/OrderApi.Messaging.Receive/Dockerfile }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t ${{ matrix.name }}:ci -f ${{ matrix.file }} ${{ matrix.context }}
+      - name: Scan image for vulnerabilities (fails on fixable CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ matrix.name }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Push to GitHub Container Registry
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}
+          for tag in ${GITHUB_SHA::7} latest; do
+            docker tag "${{ matrix.name }}:ci" "$image:$tag"
+            docker push "$image:$tag"
+          done
+
+  k8s-smoke-test:
+    needs: [test, validate-infra]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: helm/kind-action@v1.15.2
+      - name: Build images and load them into the cluster
+        run: |
+          docker build -t customer-api:ci -f CustomerApi/CustomerApi/Dockerfile CustomerApi
+          docker build -t order-api:ci -f OrderApi/OrderApi/Dockerfile OrderApi
+          kind load docker-image customer-api:ci order-api:ci --name chart-testing
+      - name: Install Helm chart and wait for all pods
+        run: |
+          helm install demo helm/charts \
+            --set customerApi.image=customer-api:ci --set orderApi.image=order-api:ci --set imagePullPolicy=Never \
+            --wait --timeout 10m
+      - name: Health check
+        run: |
+          kubectl port-forward svc/customer-api 5001:8080 & kubectl port-forward svc/order-api 5002:8080 &
+          sleep 5
+          curl -fsS localhost:5001/health && curl -fsS localhost:5002/health
+      - name: Debug info
+        if: failure()
+        run: kubectl get pods -o wide && kubectl logs -l app=order-api --tail=50 && kubectl logs -l app=customer-api --tail=50

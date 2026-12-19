@@ -1,2 +1,5 @@
-name: mychart
-version: 0.1.0
+apiVersion: v2
+name: microservice-demo
+description: Customer & Order microservices with SQL Server and RabbitMQ
+version: 1.0.0
+appVersion: "1.0.0"

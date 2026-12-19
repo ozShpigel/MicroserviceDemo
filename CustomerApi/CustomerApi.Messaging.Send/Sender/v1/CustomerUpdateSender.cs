@@ -1,4 +1,4 @@
-﻿using CustomerApi.Domain.Entities;
+using CustomerApi.Domain.Entities;
 using CustomerApi.Messaging.Send.Options.v1;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -26,7 +26,6 @@ namespace CustomerApi.Messaging.Send.Sender.v1
             logger.LogInformation("_queueName: " + _queueName);
             logger.LogInformation("_hostname: " + _hostname);
             logger.LogInformation("_username: " + _username);
-            logger.LogInformation("_password: " + _password);
 
             CreateConnection();
         }
@@ -37,7 +36,7 @@ namespace CustomerApi.Messaging.Send.Sender.v1
             {
                 using (var channel = _connection.CreateModel())
                 {
-                    channel.QueueDeclare(queue: _queueName, durable: false, exclusive: false, autoDelete: false, arguments: null);
+                    channel.QueueDeclare(queue: _queueName, durable: true, exclusive: false, autoDelete: false, arguments: null);
 
                     var json = JsonConvert.SerializeObject(customer);
                     var body = Encoding.UTF8.GetBytes(json);

@@ -1,4 +1,5 @@
-﻿using FluentValidation.TestHelper;
+using OrderApi.Models.v1;
+using FluentValidation.TestHelper;
 using OrderApi.Validators.v1;
 using System;
 using System.Collections.Generic;
@@ -24,13 +25,13 @@ namespace OrderApi.Test.Validators.v1
         [InlineData("a")]
         public void CustomerFullName_WhenShorterThanTwoCharacter_ShouldHaveValidationError(string customerFullName)
         {
-            _testee.ShouldHaveValidationErrorFor(x => x.CustomerFullName, customerFullName).WithErrorMessage("The customer name must be at least 2 character long");
+            _testee.TestValidate(new OrderModel { CustomerFullName = customerFullName }).ShouldHaveValidationErrorFor(x => x.CustomerFullName).WithErrorMessage("The customer name must be at least 2 character long");
         }
 
         [Fact]
         public void CustomerFullName_WhenLongerThanTwoCharacter_ShouldNotHaveValidationError()
         {
-            _testee.ShouldNotHaveValidationErrorFor(x => x.CustomerFullName, "Ab");
+            _testee.TestValidate(new OrderModel { CustomerFullName = "Ab" }).ShouldNotHaveValidationErrorFor(x => x.CustomerFullName);
         }
     }
 }

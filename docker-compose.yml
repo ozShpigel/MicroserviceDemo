@@ -1,0 +1,49 @@
+# Run the whole system locally:  docker compose up --build
+# Customer API: http://localhost:5001/swagger   Order API: http://localhost:5002/swagger
+# RabbitMQ UI:  http://localhost:15672 (user / password)
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:-Local_dev_Passw0rd}
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" || exit 1
+      interval: 10s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+    ports: ["15672:15672"]
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      retries: 10
+
+  customer-api:
+    build: { context: ./CustomerApi, dockerfile: CustomerApi/Dockerfile }
+    ports: ["5001:8080"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CustomerDatabase: "Database=Customer;Server=sqlserver;TrustServerCertificate=True;User Id=sa;Password=${SA_PASSWORD:-Local_dev_Passw0rd};"
+      RabbitMq__UserName: user
+      RabbitMq__Password: password
+    depends_on:
+      sqlserver: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  order-api:
+    build: { context: ./OrderApi, dockerfile: OrderApi/Dockerfile }
+    ports: ["5002:8080"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__OrderDatabase: "Database=Order;Server=sqlserver;TrustServerCertificate=True;User Id=sa;Password=${SA_PASSWORD:-Local_dev_Passw0rd};"
+      RabbitMq__UserName: user
+      RabbitMq__Password: password
+    depends_on:
+      sqlserver: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }

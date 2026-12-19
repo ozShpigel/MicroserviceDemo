@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using OrderApi.Data.Repository.v1;
 
 namespace OrderApi.Service.v1.Command
@@ -12,11 +12,9 @@ namespace OrderApi.Service.v1.Command
             _orderRepository = orderRepository;
         }
 
-        public async Task<Unit> Handle(UpdateOrderCommand request, CancellationToken cancellationToken)
+        public async Task Handle(UpdateOrderCommand request, CancellationToken cancellationToken)
         {
             await _orderRepository.UpdateRangeAsync(request.Orders);
-
-            return Unit.Value;
         }
     }
 }

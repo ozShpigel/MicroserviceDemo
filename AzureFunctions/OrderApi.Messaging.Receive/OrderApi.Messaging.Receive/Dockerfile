@@ -1,20 +1,11 @@
-FROM mcr.microsoft.com/azure-functions/dotnet:4 AS base
-WORKDIR /home/site/wwwroot
-EXPOSE 80
-
-FROM mcr.microsoft.com/dotnet/sdk:3.1 AS build
+# Build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY ["OrderApi.Messaging.Receive/OrderApi.Messaging.Receive.csproj", "OrderApi.Messaging.Receive/"]
-RUN dotnet restore "OrderApi.Messaging.Receive/OrderApi.Messaging.Receive.csproj"
 COPY . .
-WORKDIR "/src/OrderApi.Messaging.Receive"
-RUN dotnet build "OrderApi.Messaging.Receive.csproj" -c Release -o /app/build
+RUN dotnet publish OrderApi.Messaging.Receive/OrderApi.Messaging.Receive.csproj -c Release -o /home/site/wwwroot
 
-FROM build AS publish
-RUN dotnet publish "OrderApi.Messaging.Receive.csproj" -c Release -o /app/publish
-
-FROM base AS final
-WORKDIR /home/site/wwwroot
-COPY --from=publish /app/publish .
+# Run
+FROM mcr.microsoft.com/azure-functions/dotnet-isolated:4-dotnet-isolated10.0
 ENV AzureWebJobsScriptRoot=/home/site/wwwroot \
     AzureFunctionsJobHost__Logging__Console__IsEnabled=true
+COPY --from=build /home/site/wwwroot /home/site/wwwroot
